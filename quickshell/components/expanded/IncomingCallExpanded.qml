@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
 import qs.utils
-import qs.bar
 import qs.components.bridges
 
 Item {
@@ -21,7 +20,7 @@ Item {
             sourceSize.height: 90
             smooth: true
             mipmap: true
-            source: Island.incomingCall.avatar
+            source: DiscordBridge.incoming?.avatar ?? ""
         }
     }
     Column {
@@ -31,20 +30,20 @@ Item {
 
         Text {
             text: "Discord"
-            color: root.textColorSecondary
+            color: Theme.textColorSecondary
             font { 
-                family: root.font
-                pixelSize: root.fontSize - 4
+                family: Theme.font
+                pixelSize: Theme.fontSize - 4
             }
         }
         Text {
-            text: Island.incomingCall.name
+            text: DiscordBridge.incoming?.name ?? ""
             width: 150
-            color: root.textColor
+            color: Theme.textColor
             elide: Text.ElideRight
             font { 
-                family: root.font; 
-                pixelSize: root.fontSize; 
+                family: Theme.font; 
+                pixelSize: Theme.fontSize; 
                 bold: true 
             }
         }
@@ -58,7 +57,7 @@ Item {
             width: 40
             height: 40
             radius: width / 2
-            color: "#ff4e46"
+            color: Theme.red
             scale: declineHovered.hovered ? 1.06 : 1
 
             Behavior on scale {
@@ -70,18 +69,12 @@ Item {
             Text {
                 id: phoneIcon
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: 2
-                text: Icons.phone
-                color: root.textColor
+                text: Icons.symbols["phone.down.fill"]
+                color: Theme.textColor
                 font { 
-                    family: root.iconFont; 
-                    pixelSize: root.fontSize + 4; 
+                    family: Theme.iconFont; 
+                    pixelSize: Theme.fontSize + 4; 
                     bold: false
-                }
-                transform: Rotation {
-                    origin.x: phoneIcon.width / 2
-                    origin.y: phoneIcon.height / 2
-                    angle: 135
                 }
             }
             MouseArea {
@@ -98,7 +91,7 @@ Item {
             width: 40
             height: 40
             radius: width / 2
-            color: "#3cce5f"
+            color: Theme.green
             scale: acceptHovered.hovered ? 1.06 : 1
 
             Behavior on scale {
@@ -109,12 +102,12 @@ Item {
 
             Text {
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: 1
-                text: Icons.phone
-                color: root.textColor
+                anchors.horizontalCenterOffset: 1
+                text: Icons.symbols["phone.fill"]
+                color: Theme.textColor
                 font { 
-                    family: root.iconFont; 
-                    pixelSize: root.fontSize + 4; 
+                    family: Theme.iconFont; 
+                    pixelSize: Theme.fontSize + 4; 
                     bold: false
                 }
             }

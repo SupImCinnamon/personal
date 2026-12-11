@@ -1,6 +1,5 @@
 import QtQuick
 import qs.utils
-import qs.bar
 import qs.components.bridges
 import qs.components.expanded.subcomponents
 
@@ -11,17 +10,17 @@ Item {
     Text {
         anchors.verticalCenter: parent.verticalCenter
         text: Icons.music
-        color: root.textColor
+        color: Theme.textColor
         font.bold: true
-        font.family: root.iconFont
-        font.pixelSize: root.fontSize + 6
+        font.family: Theme.iconFont
+        font.pixelSize: Theme.fontSize + 6
     }
     Text {
         anchors.centerIn: parent
         elide: Text.ElideRight
-        color: root.textColor
+        color: Theme.textColor
         font.bold: true
-        font.family: root.font
+        font.family: Theme.font
         text: SongrecBridge.state === "found" ? SongrecBridge.result.title
             : SongrecBridge.state === "none"  ? "No song found"
             : SongrecBridge.phrase
@@ -32,6 +31,6 @@ Item {
         width: 30
         height: 30
         radius: 15
-        color: root.backgroundColor
+        color: Theme.backgroundColor
     }
 }

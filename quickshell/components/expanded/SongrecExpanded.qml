@@ -1,8 +1,8 @@
 import QtQuick
 import Quickshell.Widgets
-import qs.bar
 import qs.components.bridges
 import qs.components.expanded.subcomponents
+import qs.utils
 
 Item {
     anchors.fill: parent
@@ -17,8 +17,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: SongrecBridge.phrase
             color: "white"
-            font.family: root.font
-            font.pixelSize: root.fontSize + 2
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize + 2
             font.bold: true
         }
     }
@@ -33,8 +33,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "No song found"
             color: "white"
-            font.family: root.font
-            font.pixelSize: root.fontSize + 2
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSize + 2
             font.bold: true
         }
     }
@@ -77,16 +77,16 @@ Item {
                 elide: Text.ElideRight
                 text: SongrecBridge.result?.title ?? ""
                 color: "white"
-                font.family: root.font
-                font.pixelSize: root.fontSize + 1
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize + 1
                 font.bold: true
             }
             Text {
                 width: parent.width
                 elide: Text.ElideRight
                 text: SongrecBridge.result?.artist ?? ""
-                color: root.textColorSecondary
-                font.family: root.font
+                color: Theme.textColorSecondary
+                font.family: Theme.font
             }
         }
     }

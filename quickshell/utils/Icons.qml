@@ -1,7 +1,26 @@
 pragma Singleton
 import Quickshell
+import Quickshell.Io
 
 Singleton {
+    FileView {
+        id: jsonFile
+        path: Qt.resolvedUrl("./Symbols.json")
+        blockLoading: true
+    }
+
+    // [["0.circle","􀀸"], ...]  ->  { "0.circle": "􀀸", ... }
+    readonly property var symbols: {
+        const map = {};
+        for (const [name, glyph] of JSON.parse(jsonFile.text()))
+            map[name] = glyph;
+        return map;
+    }
+
+    function get(name) {
+        return symbols[name] ?? "";
+    }
+
     property string bell: "\ue059"
     property string volumeFull: "\ue1ab"
     property string volumeLow: "\ue1aa"
@@ -30,7 +49,8 @@ Singleton {
     property string folder: "\ue0d7"
     property string convert: "\ue144"
     property string scanText: "\ue538"
-    property string phone: "\ue133"
+    property string phone: "􀍇"
+    property string phoneDown: "􀍇"
     property string mic: "\ue118"
     property string micOff: "\ue119"
     property string deafen: "\ue0f1"
@@ -53,5 +73,9 @@ Singleton {
     property string arrowLeft: "\ue048"
     property string arrowRight: "\ue049"
     property string warehouse: "\ue3e6"
+    property string dot: "\ue44f"
+    property string sparkle: "\ue47e"
+    property string sparkles: "\ue412"
+    property string bot: "\ue1bb"
 }
    

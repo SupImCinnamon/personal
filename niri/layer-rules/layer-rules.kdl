@@ -1,9 +1,21 @@
 layer-rule {
-    match namespace="waybar"
+    match namespace="^awww-daemon$"
     place-within-backdrop true
 }
 
 layer-rule {
-    match namespace="waywallen-wallpaper"
-    place-within-backdrop true
+    match namespace="vicinae"
+    background-effect {
+        xray false
+        blur true
+        noise 0
+        //saturation 1
+    }
+}
+
+// Quickshell email code: only the revealed code card lives in this namespace,
+// so screen captures show a black card instead of the one-time code.
+layer-rule {
+    match namespace="^quickshell-email-code$"
+    block-out-from "screen-capture"
 }

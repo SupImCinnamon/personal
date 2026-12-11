@@ -1,3 +1,3 @@
-import qs.components.expanded.subcomponents
+import "./subcomponents"
 
 DragDropImage {}

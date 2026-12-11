@@ -1,15 +1,16 @@
 import QtQuick
-import qs.bar
+import qs.components.bridges
+import qs.utils
 
 Text {
     anchors.centerIn: parent
     horizontalAlignment: Text.AlignHCenter
     verticalAlignment: Text.AlignVCenter
-    text: Island.portal?.type == "screencast" ? "Choose screen" : "Choose file"
-    color: root.textColor
+    text: PortalBridge.request?.type === "screencast" ? "Choose screen" : "Choose file"
+    color: Theme.textColor
     font { 
-        family: root.font
-        pixelSize: root.fontSize
+        family: Theme.font
+        pixelSize: Theme.fontSize
         bold: true 
     }
 }

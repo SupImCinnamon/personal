@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Quickshell Email Code Watcher",
+  "version": "1.0.0",
+  "description": "Arms the Quickshell email code watcher when a site asks for an email verification code.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "email-code-watcher@cinnamon.local",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": ["nativeMessaging", "activeTab"],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "action": {
+    "default_title": "Arm Quickshell email code watcher",
+    "default_icon": "icons/email-code.svg"
+  },
+  "icons": {
+    "48": "icons/email-code.svg",
+    "96": "icons/email-code.svg"
+  }
+}

@@ -1,0 +1,8 @@
+# local secrets / account config
+discord-rpc.json
+email-code.json
+# build artifacts & caches
+sunbird-plugin/target/
+sunbird-plugin/out/
+__pycache__/
+.opencode/

@@ -2,19 +2,29 @@ binds {
     // System & Overview 
     Mod+Tab repeat=false { toggle-overview; }
     Mod+Shift+E { quit; }
+
+    // Quickshell
+    Mod+Space repeat=false { spawn-sh "quickshell ipc call assistant quick"; }
+    Mod+Shift+Space repeat=false { spawn-sh "quickshell ipc call assistant chat"; }
     
     // Application Launchers
     Mod+Return { spawn "foot"; }
-    Mod+D repeat=false { spawn-sh "vicinae toggle"; }
+    Mod+D repeat=false { spawn-sh "quickshell ipc call island appLauncherToggle"; }
+    Mod+V repeat=false { spawn-sh "quickshell ipc call island clipboardToggle"; }
+    Mod+Shift+D repeat=false { spawn-sh "vicinae toggle"; }
     Mod+E repeat=false { spawn "dolphin"; }
     Mod+X repeat=false { spawn-sh "emacsclient -c"; }
 
-    XF86AudioRaiseVolume { spawn-sh "dunstify \"tg\" \"ntm\""; }
+    XF86AudioRaiseVolume { spawn "wpctl" "set-volume" "-l" "1.0" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute        { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute     { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+
 
     // Scripts
     Mod+A repeat=false { spawn-sh "$HOME/.scripts/date.sh"; }
     Mod+M repeat=false { spawn-sh "$HOME/.scripts/taskmgr.sh"; }
-    Mod+Z repeat=false { spawn-sh "$HOME/.scripts/contextmenu.sh"; }
+    Mod+Z repeat=false { spawn-sh "$HOME/dev/personal/scripts/contextmenu.sh"; }
     
     // Window Management
     Mod+Q repeat=false { close-window; }

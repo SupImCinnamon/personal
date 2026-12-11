@@ -2,13 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
-import qs.bar
 import qs.utils
+import qs.modules
 
 Item {
     anchors.fill: parent
-    property bool lyricsOpen: false
-    property var extraHeight: lyricsOpen ? 100 : 0
+    property bool lyricsOpen: Lyrics.isOpen
+    readonly property real extraHeight: lyricsOpen ? 100 : 0
     onLyricsOpenChanged: if (lyricsOpen) lyricsPage.requestLyrics()
     
     Item {
@@ -30,7 +30,7 @@ Item {
                 ClippingRectangle {
                     width: 64
                     height: 64
-                    radius: 4
+                    radius: 8
                     anchors.left: parent.left
                     anchors.leftMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
@@ -39,15 +39,14 @@ Item {
                         width: 64
                         height: 64
                         fillMode: Image.PreserveAspectCrop
-                        source: Island.media ? Island.media.trackArtUrl : ""
-                        asynchronous: false
-                        cache: true
+                        source: MMedia.player ? MMedia.player.trackArtUrl : ""
+                        asynchronous: true
+                        cache: false
                         sourceSize.width: 256
                         sourceSize.height: 256
                         smooth: true
                         mipmap: true
                     }
-
                 }
 
                 Row {
@@ -61,13 +60,13 @@ Item {
                     spacing: 2
 
                     Repeater {
-                        model: barRoot.barCount
+                        model: MMedia.barCount
 
                         Item {
                             id: bar
 
                             required property int index
-                            readonly property real level: barRoot.barLevels[index] || 0
+                            readonly property real level: MMedia.levels[index] || 0
 
                             width: 2
                             height: bars.height
@@ -77,7 +76,7 @@ Item {
                                 width: parent.width
                                 height: Math.max(width, bar.height * bar.level)
                                 radius: width / 2
-                                color: barRoot.accent
+                                color: MMedia.accent
 
                                 Behavior on color {
                                     ColorAnimation {
@@ -104,26 +103,27 @@ Item {
 
                 Column {
                     anchors.fill: parent
-                    anchors.leftMargin: 92
-                    anchors.topMargin: 12
+                    anchors.leftMargin: 90
+                    anchors.topMargin: 14
                     spacing: 0
 
                     Text {
                         width: 220
                         elide: Text.ElideRight
-                        text: Island.media ? (Island.media.trackTitle) : ""
+                        text: MMedia.player ? (MMedia.player.trackTitle) : ""
                         color: "#FFFFFF"
                         font.bold: true
-                        font.family: root.font
-                        font.pixelSize: root.fontSize
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSize
                     }
 
                     Text {
                         width: 220
                         elide: Text.ElideRight
-                        text: Island.media ? (Island.media.trackArtist || "") : ""
-                        color: root.textColorSecondary
-                        font.family: root.font
+                        text: MMedia.player ? (MMedia.player.trackArtist || "") : ""
+                        color: Theme.textColorSecondary
+                        font.family: Theme.font
+                        font.bold: true
                     }
 
                 }
@@ -141,19 +141,10 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignVCenter
                     elide: Text.ElideLeft
-                    text: {
-                        if (Island.media) {
-                            var totalSeconds = Island.media.position;
-                            var minutes = Math.floor(totalSeconds / 60);
-                            var seconds = Math.floor(totalSeconds % 60);
-                            minutes + ":" + String(seconds).padStart(2, '0');
-                        } else {
-                            "";
-                        }
-                    }
-                    color: root.textColorSecondary
-                    font.family: root.font
-                    font.pixelSize: root.fontSize - 3
+                    text: MMedia.player ? Util.formatDuration(MMedia.player.position) : ""
+                    color: Theme.textColorSecondary
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 3
                 }
 
                 Item {
@@ -173,8 +164,8 @@ Item {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 2
-                        width: (Island.media && Island.media.length > 0) ? (parent.width * (Island.media.position / Island.media.length)) : 0
-                        color: root.textColorSecondary
+                        width: (MMedia.player && MMedia.player.length > 0) ? (parent.width * (MMedia.player.position / MMedia.player.length)) : 0
+                        color: Theme.textColorSecondary
                         radius: 3
                     }
 
@@ -184,13 +175,13 @@ Item {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 2
                         width: Math.max(0, Math.min(parent.width, seekHover.point.position.x))
-                        color: Qt.lighter(root.textColorSecondary, 1.6)
+                        color: Qt.lighter(Theme.textColorSecondary, 1.6)
                         radius: 3
                         opacity: seekHover.hovered && seekArea.enabled ? 1 : 0
 
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: mediaAnimDuration
+                                duration: Theme.animFast
                             }
 
                         }
@@ -202,13 +193,13 @@ Item {
 
                         function seek(mouseX) {
                             const ratio = Math.max(0, Math.min(1, mouseX / width));
-                            Island.media.position = ratio * Island.media.length;
+                            MMedia.player.position = ratio * MMedia.player.length;
                         }
 
                         anchors.fill: parent
                         anchors.topMargin: -8
                         anchors.bottomMargin: -8
-                        enabled: Island.media && Island.media.canSeek && Island.media.length > 0
+                        enabled: MMedia.player && MMedia.player.canSeek && MMedia.player.length > 0
                         onPressed: (mouse) => {
                             return seek(mouse.x);
                         }
@@ -229,19 +220,10 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignVCenter
                     elide: Text.ElideRight
-                    text: {
-                        if (Island.media) {
-                            var totalSeconds = Island.media.length;
-                            var minutes = Math.floor(totalSeconds / 60);
-                            var seconds = Math.floor(totalSeconds % 60);
-                            minutes + ":" + String(seconds).padStart(2, '0');
-                        } else {
-                            "";
-                        }
-                    }
-                    color: root.textColorSecondary
-                    font.family: root.font
-                    font.pixelSize: root.fontSize - 3
+                    text: MMedia.player ? Util.formatDuration(MMedia.player.length) : ""
+                    color: Theme.textColorSecondary
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize - 3
                 }
 
             }
@@ -256,19 +238,9 @@ Item {
                     Layout.leftMargin: 15
                     Layout.alignment: Qt.AlignVCenter
                     horizontalAlignment: Text.AlignLeft
-                    text: {
-                        if (Island.media) {
-                            let volume = Island.media.volume;
-                            if (volume > 0.5)
-                                Icons.volumeFull;
-                            else if (volume == 0)
-                                Icons.volumeMute;
-                            else
-                                Icons.volumeLow;
-                        }
-                    }
-                    color: root.textColorSecondary
-                    font.family: root.iconFont
+                    text: MMedia.player ? Util.volumeIcon(MMedia.player.volume) : ""
+                    color: Theme.textColorSecondary
+                    font.family: Theme.iconFont
                     font.pixelSize: 24
                     scale: hvVol.hovered ? 1.12 : 1
 
@@ -279,20 +251,16 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -6
-                        enabled: Island.media && Island.media.volumeSupported
-                        onWheel: (wheel) => {
-                            let volume = Island.media.volume;
-                            if (wheel.angleDelta.y > 0)
-                                volume = clamp(volume + 0.05, 0, 1);
-                            else
-                                volume = clamp(volume - 0.05, 0, 1);
-                            Island.media.volume = volume;
+                        enabled: MMedia.player && MMedia.player.volumeSupported
+                        onWheel: wheel => {
+                            const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05
+                            MMedia.player.volume = Util.clamp(MMedia.player.volume + step, 0, 1)
                         }
                     }
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: mediaAnimDuration
+                            duration: Theme.animFast
                             easing.type: Easing.OutQuad
                         }
 
@@ -309,10 +277,10 @@ Item {
                     spacing: 30
 
                     Text {
-                        text: Island.media ? Icons.previous : ""
-                        color: root.textColor
-                        font.family: root.iconFont
-                        font.pixelSize: 32
+                        text: MMedia.player ? Icons.symbols["backward.fill"] : ""
+                        color: Theme.textColor
+                        font.family: Theme.iconFont
+                        font.pixelSize: 30
                         scale: hvPrev.hovered ? 1.12 : 1
 
                         HoverHandler {
@@ -322,13 +290,13 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             anchors.margins: -6
-                            enabled: Island.media && Island.media.canGoPrevious
-                            onClicked: Island.media.previous()
+                            enabled: MMedia.player && MMedia.player.canGoPrevious
+                            onClicked: MMedia.player.previous()
                         }
 
                         Behavior on scale {
                             NumberAnimation {
-                                duration: mediaAnimDuration
+                                duration: Theme.animFast
                                 easing.type: Easing.OutQuad
                             }
 
@@ -337,10 +305,10 @@ Item {
                     }
 
                     Text {
-                        text: Island.media && Island.media.playbackState == MprisPlaybackState.Playing ? Icons.pause : Icons.play
-                        color: root.textColor
-                        font.family: root.iconFont
-                        font.pixelSize: 32
+                        text: MMedia.player && MMedia.player.playbackState == MprisPlaybackState.Playing ? Icons.symbols["pause.fill"] : Icons.symbols["play.fill"]
+                        color: Theme.textColor
+                        font.family: Theme.iconFont
+                        font.pixelSize: 30
                         scale: hvPlay.hovered ? 1.12 : 1
 
                         HoverHandler {
@@ -350,13 +318,13 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             anchors.margins: -6
-                            enabled: Island.media && Island.media.canTogglePlaying
-                            onClicked: Island.media.togglePlaying()
+                            enabled: MMedia.player && MMedia.player.canTogglePlaying
+                            onClicked: MMedia.player.togglePlaying()
                         }
 
                         Behavior on scale {
                             NumberAnimation {
-                                duration: mediaAnimDuration
+                                duration: Theme.animFast
                                 easing.type: Easing.OutQuad
                             }
 
@@ -365,10 +333,10 @@ Item {
                     }
 
                     Text {
-                        text: Island.media ? Icons.next : ""
-                        color: root.textColor
-                        font.family: root.iconFont
-                        font.pixelSize: 32
+                        text: MMedia.player ? Icons.symbols["forward.fill"] : ""
+                        color: Theme.textColor
+                        font.family: Theme.iconFont
+                        font.pixelSize: 30
                         scale: hvNext.hovered ? 1.12 : 1
 
                         HoverHandler {
@@ -378,13 +346,13 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             anchors.margins: -6
-                            enabled: Island.media && Island.media.canGoNext
-                            onClicked: Island.media.next()
+                            enabled: MMedia.player && MMedia.player.canGoNext
+                            onClicked: MMedia.player.next()
                         }
 
                         Behavior on scale {
                             NumberAnimation {
-                                duration: mediaAnimDuration
+                                duration: Theme.animFast
                                 easing.type: Easing.OutQuad
                             }
 
@@ -404,9 +372,9 @@ Item {
                     Layout.topMargin: 3
                     Layout.alignment: Qt.AlignVCenter
                     horizontalAlignment: Text.AlignRight
-                    text: Island.media ? Icons.lyrics : ""
-                    color: root.textColorSecondary
-                    font.family: root.iconFont
+                    text: MMedia.player ? Icons.symbols["music.microphone"] : ""
+                    color: Theme.textColorSecondary
+                    font.family: Theme.iconFont
                     font.pixelSize: 24
                     scale: hvLyr.hovered ? 1.12 : 1
 
@@ -417,15 +385,12 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -6
-                        onClicked: {
-                            lyricsOpen = !lyricsOpen;
-                            console.log(lyricsOpen);
-                        }
+                        onClicked: Lyrics.isOpen = !Lyrics.isOpen
                     }
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: mediaAnimDuration
+                            duration: Theme.animFast
                             easing.type: Easing.OutQuad
                         }
 
@@ -456,19 +421,19 @@ Item {
         property color fadeColor: "#000000"
         property color accent: "#ffffff"
 
-        readonly property bool canSeek: !!(Island.media && Island.media.canSeek && Lyrics.isSynced)
-        readonly property int active: Lyrics.indexAt(Island.media ? Island.media.position * 1000 : 0)
-        readonly property string trackKey: Island.media
-            ? [Island.media.trackArtist, Island.media.trackTitle, Island.media.trackAlbum].join("|") : ""
+        readonly property bool canSeek: !!(MMedia.player && MMedia.player.canSeek && Lyrics.isSynced)
+        readonly property int active: Lyrics.indexAt(MMedia.player ? MMedia.player.position * 1000 : 0)
+        readonly property string trackKey: MMedia.player
+            ? [MMedia.player.trackArtist, MMedia.player.trackTitle, MMedia.player.trackAlbum].join("|") : ""
 
         function requestLyrics() {
-            if (!Island.media) return
-            Lyrics.load(Island.media.trackArtist, Island.media.trackTitle,
-                        Island.media.trackAlbum, Island.media.length)
+            if (!MMedia.player) return
+            Lyrics.load(MMedia.player.trackArtist, MMedia.player.trackTitle,
+                        MMedia.player.trackAlbum, MMedia.player.length)
         }
         function seekTo(ms, index) {
             if (!canSeek) return
-            Island.media.position = ms / 1000
+            MMedia.player.position = ms / 1000
             resumeTimer.stop()
             lyricsList.userScrolling = false
             lyricsList.follow(index)
@@ -488,28 +453,28 @@ Item {
                 spacing: 8
                 anchors.verticalCenter: parent.verticalCenter
                 Text {
-                    text: Icons.lyricsBack
+                    text: Icons.symbols["arrowshape.backward.circle.fill"]
                     color: "white"
-                    font.family: root.iconFont
-                    font.pixelSize: root.fontSize
+                    font.family: Theme.iconFont
+                    font.pixelSize: Theme.fontSize
                 }
                 Text {
                     text: "Lyrics"
                     color: "white"
-                    font.family: root.font
-                    font.pixelSize: root.fontSize
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize
                     font.bold: true
                 }
             }
-            MouseArea { width: 100; height: parent.height; onClicked: lyricsOpen = false }
+            MouseArea { width: 100; height: parent.height; onClicked: Lyrics.isOpen = false }
 
             Text {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: Lyrics.status === "found" ? (Lyrics.isSynced ? "Synced" : "Plain text") : ""
-                color: root.textColorSecondary
-                font.family: root.font
-                font.pixelSize: root.fontSize - 3
+                color: Theme.textColorSecondary
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 3
             }
         }
 
@@ -585,7 +550,7 @@ Item {
                         anchors.fill: parent
                         anchors.leftMargin: 8; anchors.rightMargin: 8
                         radius: 12
-                        color: root.backgroundColor
+                        color: Theme.backgroundColor
                         opacity: ma.containsMouse && ma.enabled ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 120 } }
                     }
@@ -597,7 +562,7 @@ Item {
                         text: row.modelData.text || "♪"
                         wrapMode: Text.WordWrap
                         horizontalAlignment: Text.AlignHCenter
-                        font.family: root.font
+                        font.family: Theme.font
                         font.pixelSize: 18
                         font.bold: true
                         color: row.current ? lyricsPage.accent : "white"
@@ -656,9 +621,9 @@ Item {
             Text {
                 anchors.centerIn: parent
                 visible: Lyrics.lines.length === 0
-                color: root.textColorSecondary
-                font.family: root.font
-                font.pixelSize: root.fontSize
+                color: Theme.textColorSecondary
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize
                 text: ({
                     loading: "Looking for lyrics…",
                     none: "No lyrics found",

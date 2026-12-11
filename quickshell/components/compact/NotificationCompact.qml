@@ -1,24 +1,24 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../bar"
-import "../../utils"
+import qs.utils
+import qs.modules
 
 Item {
     anchors.fill: parent
     anchors.leftMargin: 10
     Text {
         anchors.verticalCenter: parent.verticalCenter
-        text: Island.notification ? Icons.bell : ""
+        text: MNotifications.current ? Icons.bell : ""
         color: "white"
         font.bold: true
-        font.family: root.iconFont
+        font.family: Theme.iconFont
     }
 
     Text {
         anchors.centerIn: parent
-        text: Island.notification ? capitalizeFirstLetter(Island.notification.appName) : ""
+        text: MNotifications.current ? Util.capitalize(MNotifications.current.appName) : ""
         color: "white"
         font.bold: true
-        font.family: root.font
+        font.family: Theme.font
     }
 }

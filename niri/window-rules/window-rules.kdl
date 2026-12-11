@@ -1,11 +1,44 @@
+window-rule { 
+    match is-active=false
+    opacity 1.0
+}
+
+window-rule {
+    geometry-corner-radius 16
+    clip-to-geometry true
+    background-effect {
+        xray true
+        blur true
+        //saturation 1
+    }
+}
+
+blur {
+    passes 3
+    offset 12.0
+}
+
+
 // Please shut up
 window-rule {
     match app-id="^wutheringwaves"
     match app-id="^marvelrivals"
+    match app-id="steam_app_3513350"
+    match app-id=r#"^Paladins\.exe$"#
+    match app-id="^steam_app_444090$"
+    match title="^Paladins"
     
     open-focused false 
     on-xdg-activate "ignore"
     
+}
+
+// Tearing
+window-rule {
+    match app-id=r#"^geometrydash\.exe$"#
+    exclude is-focused=false
+
+    allow-tearing true
 }
 
 window-rule {
@@ -14,11 +47,8 @@ window-rule {
 }
 
 window-rule {
-    match app-id=r#"^org\.gnome\."#
-    draw-border-with-background false
-    geometry-corner-radius 0
-    clip-to-geometry true
-    
+    match app-id=r#"^org\.gnome\.Nautilus$"#
+    opacity 0.9
 }
 
 window-rule {
@@ -46,20 +76,4 @@ window-rule {
     match app-id=r#"^nemo"#
     match app-id="org.kde.dolphin"
     open-floating true
-}
-
-window-rule { 
-    match is-active=false
-    opacity 0.9
-}
-
-window-rule {
-    geometry-corner-radius 10
-    clip-to-geometry true
-    background-effect {
-        xray true
-        blur true
-        noise 0
-        //saturation 1
-    }
 }

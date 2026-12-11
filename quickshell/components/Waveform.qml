@@ -1,12 +1,13 @@
 import QtQuick
+import qs.utils
 
 Row {
     id: wave
     property bool activeA: false   // even bars (caller)
     property bool activeB: false   // odd bars (you)
     property int bars: 10
-    property color colorA: "#3cce5f"
-    property color colorB: "#ff9f0a"
+    property color colorA: Theme.green
+    property color colorB: Theme.orange
     spacing: 2
 
     Repeater {

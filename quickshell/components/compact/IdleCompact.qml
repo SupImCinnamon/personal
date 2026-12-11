@@ -1,10 +1,13 @@
 import QtQuick
+import qs.utils
 
-Text {
-    anchors.centerIn: parent
-    horizontalAlignment: Text.AlignHCenter
-    verticalAlignment: Text.AlignVCenter
-    text: Qt.formatTime(clock.date, "hh:mm")
-    color: root.textColor
-    font { family: root.font; pixelSize: root.fontSize; bold: true }
+Item {
+    anchors.fill: parent
+    Text {
+        anchors.centerIn: parent
+        text: Qt.formatTime(Time.date, "hh:mm")
+        color: Theme.textColor
+        font { family: Theme.font; pixelSize: Theme.fontSize; bold: true; }
+    }
+
 }

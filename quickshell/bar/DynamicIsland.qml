@@ -1,467 +1,208 @@
 import QtQuick
-import QtQuick.Layouts
-import QtQuick.Controls
+import QtQuick.Effects
 import Quickshell
-import Quickshell.Io
 import Quickshell.Widgets
-import Quickshell.Services.Mpris
-import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import qs.utils
+import qs.modules
+// Views are loaded by URL (see viewUrl), which Quickshell's import scanner can't
+// follow. Importing their folders here makes it scan them, so the qs.* modules
+// they import (e.g. qs.components.expanded.subcomponents) get registered.
 import qs.components.compact
 import qs.components.expanded
+import qs.components.bubble
 
 pragma ComponentBehavior: Bound
 
-Scope {
-    id: barRoot
-    property int barCount: 6
-    property int mediaAnimDuration: 150
-    property bool controlCenterOpen: false
-    property var barLevels: {
-        let initialLevels = [];
-        for(let i = 0; i < barRoot.barCount; i++) {
-            initialLevels.push(0.0);
+// One island per screen. All of them render the shared `Island` state, so they mirror.
+Variants {
+    model: Quickshell.screens
+
+    PanelWindow {
+        id: barWindow
+        required property var modelData
+        screen: modelData
+
+        // View files are found by convention, see the comment at the top of Island.qml.
+        function viewUrl(id, kind) {
+            const cap = s => s.charAt(0).toUpperCase() + s.slice(1)
+            return Qt.resolvedUrl("../components/" + kind + "/" + cap(id) + cap(kind) + ".qml")
         }
-        return initialLevels;
-    }
 
-    property string cavaConfig: [
-        "[general]",
-        "bars = " + barRoot.barCount,
-        "framerate = 60",
-        "[output]",
-        "method = raw",
-        "raw_target = /dev/stdout",
-        "data_format = ascii",
-        "ascii_max_range = 1000",
-        "bar_delimiter = 59",
-    ].join("\\n");
+        // Calls an optional hook on the current view, if it has one.
+        function callView(name, ...args) {
+            const v = contentLoader.item
+            if (v && typeof v[name] === "function") v[name](...args)
+        }
 
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink]
-    }
-
-    Process {
-        id: cavaProc
-        command: ["bash", "-c", "cava -p <(printf '" + barRoot.cavaConfig + "\\n')"]
-        running: true
-
-        stdout: SplitParser {
-            onRead: data => {
-                let clean = data.trim();
-                if (clean.length == 0) return;
-
-                let tokens = clean.split(";");
-                let availableTokens = Math.min(tokens.length, barRoot.barCount);
-                let nextLevels = [];
-
-                for(let i = 0; i < barRoot.barCount; i++) {
-                    let rawAmplitude = i < availableTokens ? (parseInt(tokens[i]) || 0) : 0;
-                    let normalizedLevel = Math.max(0.0, Math.min(1.0, rawAmplitude / 1000));
-                    nextLevels.push(normalizedLevel);
-                }
-                barRoot.barLevels = nextLevels;
+        WlrLayershell.layer: (Island.primary === "notification" || Island.primary === "portal" || Island.pinned)
+            ? WlrLayer.Overlay : WlrLayer.Top
+        WlrLayershell.keyboardFocus: {
+            if (!Island.expanded) return WlrKeyboardFocus.None
+            switch (Island.shown) {
+            case "assistant":   return WlrKeyboardFocus.Exclusive
+            case "emailCode":   return WlrKeyboardFocus.OnDemand
+            case "portal":
+            case "appLauncher":
+            case "vault":
+            case "clipboard":  return WlrKeyboardFocus.Exclusive
+            case "controlCenter":
+                return MNetwork.pendingNetwork ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            default:            return WlrKeyboardFocus.None
             }
         }
-    }
-    
-    Process {
-        id: ytDlProc
-        running: false
+        anchors.top: true
+        margins.top: Config.topMargin
+        exclusiveZone: Config.reservedSpace
+        color: "transparent"
 
-        onExited: (exitCode, exitStatus) => {
-            Island.dragDrop = null;
-            Island.dragDropType = null;
-            Island.dragDropContent = null;
+        implicitWidth: Island.maxSize.width + Config.overshoot
+        implicitHeight: Island.maxSize.height + Config.overshoot
+
+        mask: Region {
+            item: pill
+            regions: [ Region { item: bubble } ]
         }
-    }
 
-    Process {
-        id: mimeProc
-        property string target
-        command: ["file", "--brief", "--mime-type", target]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const mime = text.trim()
-                if (mime == "inode/directory") {
-                    Island.dragDropType = "folder"
-                } else if (mime.startsWith("image/")) {
-                    Island.dragDropType = "image"
-                } else if (mime.startsWith("video/")) {
-                    Island.dragDropType = "video"
-                } else if (mime.startsWith("text/plain")) {
-                    Island.dragDropType = "text"
+        Rectangle {
+            id: pill
+            readonly property bool hoverGrow: Island.hovered && !Island.expanded
+            readonly property real extraWidth: contentLoader.item?.extraWidth ?? 0
+            readonly property real extraHeight: contentLoader.item?.extraHeight ?? 0
+
+            width: Island.size.width + extraWidth + (hoverGrow ? Config.hoverGrowW : 0)
+            height: Island.size.height + extraHeight + (hoverGrow ? Config.hoverGrowH : 0)
+            x: (parent.width - width) / 2
+            radius: Math.min(height / 2, 34)
+            color: Theme.pillColor
+
+
+            Behavior on width  { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 } }
+            Behavior on height { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 } }
+
+            DropArea {
+                id: pillDrop
+                anchors.fill: parent
+
+                onEntered: drag => {
+                    drag.accept(Qt.CopyAction)
+                    if (Island.panel !== "assistant") MDragDrop.enter(drag)
+                    barWindow.callView("dragMoved", pillDrop, drag.x, drag.y)
+                }
+                onPositionChanged: drag => barWindow.callView("dragMoved", pillDrop, drag.x, drag.y)
+                onExited: {
+                    barWindow.callView("dragLeft")
+                    MDragDrop.leave()
+                }
+                onDropped: drop => {
+                    drop.accept(Qt.CopyAction)
+                    barWindow.callView("dropped", pillDrop, drop.x, drop.y, drop.urls, drop.text)
+                    MDragDrop.drop()
                 }
             }
-        }
-    }
 
-    Process {
-        id: infoProc
-        property string path
-        command: ["sh", "-c",
-            'if [ -d "$1" ]; then echo inode/directory; ls -A -- "$1" | wc -l; '
-        + 'else file -L -b --mime-type -- "$1"; stat -L -c %s -- "$1"; fi',
-            "sh", path]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.trim().split("\n")
-                const mime = lines[0] ?? ""
-                const n = parseInt(lines[1]) || 0
-                console.log(mime)
-
-                if (mime === "inode/directory") {
-                    Island.dragDropType = "folder"
-                    Island.dragDropMeta = "Folder, " + n + (n === 1 ? " item" : " items")
-                } else {
-                    if (mime.startsWith("image/"))      Island.dragDropType = "image"
-                    else if (mime.startsWith("video/")) Island.dragDropType = "video"
-                    Island.dragDropMeta = barRoot.describe(mime) + ", " + barRoot.formatSize(n)
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onContainsMouseChanged: Island.hovered = containsMouse
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) Island.open("controlCenter")
+                    else if (mouse.button === Qt.MiddleButton) Island.pinned = !Island.pinned
+                    else Island.click()
                 }
             }
-        }
-    }
 
-    function formatSize(bytes) {
-        const units = ["B", "KB", "MB", "GB", "TB"]
-        let i = 0
-        while (bytes >= 1000 && i < units.length - 1) { bytes /= 1000; i++ }
-        return (i === 0 ? bytes : bytes.toFixed(1)) + " " + units[i]
-    }
+            // The view never moves or resizes while the pill springs: it sits at a
+            // fixed, whole-pixel position in window space at its final size, is
+            // rendered 1:1 into a layer, and only the rounded mask follows the
+            // pill. (ClippingRectangle re-rendered it into a texture sized to the
+            // animating pill at a sub-pixel offset every frame, which shook.)
+            Item {
+                id: contentFrame
+                width: Island.size.width + (contentLoader.item?.extraWidth ?? 0)
+                height: Island.size.height + (contentLoader.item?.extraHeight ?? 0)
+                // Window-space x is constant; subtract the pill's moving x.
+                x: Math.round((barWindow.width - width) / 2) - pill.x
 
-    function describe(mime) {
-        const overrides = { "x-matroska": "MKV", "quicktime": "MOV", "x-msvideo": "AVI" }
-        const [kind, sub = ""] = mime.split("/")
-        const raw = sub.split("+")[0].replace(/^(x-|vnd\.)/, "")
-        const name = overrides[sub] ?? raw.toUpperCase()
-
-        if (kind === "image" || kind === "video" || kind === "audio") return name + " " + kind
-        if (mime === "application/pdf") return "PDF document"
-        if (kind === "text") return "Text file"
-        return name + " file"
-    }
-
-    Process {
-        id: nightLightProc
-        command: ["wlsunset", "-t", "5000"]
-        running: false
-    }
-
-    Timer {
-        interval: 1000
-        repeat: true
-        running: Island.media && Island.media.playbackState === MprisPlaybackState.Playing
-        onTriggered: Island.media.positionChanged()
-    }
-
-    ColorQuantizer {
-        id: quant
-        source: Island.media ? Island.media.trackArtUrl : ""
-        depth: 8
-        rescaleSize: 64
-    }
-
-    readonly property color accent: {
-        const cols = quant.colors;
-        if (!cols || cols.length === 0) return "white";
-
-        let best = cols[0], bestScore = -1;
-        for (const c of cols) {
-            const score = c.hsvSaturation * c.hsvValue;
-            if (score > bestScore) { best = c; bestScore = score; }
-        }
-        return Qt.hsva(best.hsvHue, best.hsvSaturation, Math.max(0.75, best.hsvValue), 1);
-    }
-
-    Variants {
-        model: Quickshell.screens
-
-        PanelWindow {
-            id: barWindow
-            required property var modelData
-            screen: modelData
-
-            WlrLayershell.layer: (Island.notification || Island.islandPinned || Island.portal) ? WlrLayer.Overlay : WlrLayer.Top
-            WlrLayershell.keyboardFocus: (Island.portal && Island.expanded) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            anchors.top: true
-            margins.top: 5
-            exclusiveZone: Config.reservedSpace
-            color: "transparent"
-
-            implicitWidth: Config.maxWidth
-            implicitHeight: Config.maxHeight
-
-            mask: Region {
-                item: pill
-                regions: [ Region { item: bubble } ]
-            }
-
-            Rectangle {
-                id: pill
-                width: target.width + extraWidth + (Island.hovered && !Island.expanded ? 16 : 0)
-                height: target.height + extraHeight + (Island.hovered && !Island.expanded ? 2 : 0)
-                x: (parent.width - width) / 2
-                radius: Math.min(height / 2, 34)
-                color: root.pillColor
-                clip: false
-
-                readonly property var layout: Island.layouts[Island.primary]
-                readonly property size target: Island.currentSize
-
-                readonly property real extraWidth: contentLoader.item?.extraWidth ?? 0
-                readonly property real extraHeight: contentLoader.item?.extraHeight ?? 0
-
-                function viewFor(activity, kind) {
-                    switch (activity + ":" + kind) {
-                    case "idle:compact":             return idleCompact
-                    case "idle:expanded":            return idleExpanded
-                    case "notification:compact":     return notifCompact
-                    case "notification:expanded":    return notifExpanded
-                    case "media:compact":            return mediaCompact
-                    case "media:expanded":           return mediaExpanded
-                    case "dragDrop:compact":         return dragDropCompact
-                    case "dragDrop:expanded":        return dragDropExpanded
-                    case "controlCenter:compact":    return controlCenterCompact
-                    case "controlCenter:expanded":   return controlCenterExpanded
-                    case "portal:compact":           return portalCompact
-                    case "portal:expanded":          return portalExpanded
-                    case "appLauncher:compact":      return appLauncherCompact
-                    case "appLauncher:expanded":     return appLauncherExpanded
-                    case "call:compact":             return callCompact
-                    case "call:expanded":            return callExpanded
-                    case "incomingCall:compact":     return incomingCallCompact
-                    case "incomingCall:expanded":    return incomingCallExpanded
-                    case "songrec:compact":          return songrecCompact
-                    case "songrec:expanded":         return songrecExpanded
-                    default:
-                        console.warn("viewFor: no view for", activity, kind)
-                        return null
-                    }
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: pillMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
                 }
 
-
-                Behavior on width  { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 } }
-                Behavior on height { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 } }
-
-                DropArea {
-                    id: pillDrop
+                Loader {
+                    id: contentLoader
                     anchors.fill: parent
-
-                    onEntered: (drag) => {
-                        drag.accept(Qt.CopyAction)
-                        Island.dragDrop = true
-                        Island.dragDropContent = drag.text
-
-                        if (String(drag.text).includes("www.youtube.com")) {
-                            Island.dragDropType = "youtubeVideo"
-                            return
-                        }
-                        if (drag.hasUrls) {
-                            const path = decodeURIComponent(drag.urls[0].toString().replace("file://", ""))
-                            Island.dragDropName = path.split("/").pop()
-                            Island.dragDropCount = drag.urls.length
-                            Island.dragDropMeta = ""
-                            infoProc.path = path
-                            infoProc.running = true
-                        }
-                        Island.expanded = true
-                    }
-
-                    onPositionChanged: (drag) => {
-                        const v = contentLoader.item
-                        if (v && v.updateDrag) v.updateDrag(pillDrop, drag.x, drag.y)
-                    }
-
-                    onExited: {
-                        const v = contentLoader.item
-                        if (v && v.dragLeft) v.dragLeft()
-                        mimeProc.running = false
-                        Island.dragDrop = null
-                        Island.dragDropType = null
-                        Island.expanded = false
-                        Island.dragDropName = ""
-                        Island.dragDropMeta = ""
-                        Island.dragDropCount = 0
-                    }
-
-                    onDropped: (drop) => {
-                        drop.accept(Qt.CopyAction)
-
-                        if (String(drop.text).includes("www.youtube.com") && !ytDlProc.running) {
-                            ytDlProc.command = ["sh", "-c", Island.youtubeToYtdl(String(drop.text))]
-                            ytDlProc.running = true
-                            return;
-                        }
-
-                        const v = contentLoader.item
-                        if (v && v.handleDrop) {
-                            const r = v.handleDrop(pillDrop, drop.x, drop.y)
-                            if (r.action) v.runAction(r.action, drop.urls, r.format)
-                        }
-                        Island.dragDrop = null
-                        Island.dragDropType = null
-                        Island.expanded = false
-                        Island.dragDropName = ""
-                        Island.dragDropMeta = ""
-                        Island.dragDropCount = 0
-                    }
+                    source: barWindow.viewUrl(Island.shown, Island.showExpanded ? "expanded" : "compact")
                 }
+            }
 
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                    onContainsMouseChanged: Island.hovered = containsMouse
-                    onClicked: mouse => {
-                        if (mouse.button == Qt.RightButton) {
-                            Island.controlCenter = true;
-                            Island.expanded = true;
-                        } else if (mouse.button == Qt.MiddleButton) {
-                            Island.islandPinned = !Island.islandPinned
-                        } else {
-                            Island.expanded = !Island.expanded
-                            if (Island.controlCenter) {
-                                Island.controlCenter = null;
-                            }
-                        }
-                    }
-                }
+            // The pill's shape in contentFrame's coordinates, used as the mask.
+            Item {
+                id: pillMask
+                width: contentFrame.width
+                height: contentFrame.height
+                layer.enabled: true
+                visible: false
 
-                ClippingRectangle {
-                    anchors.fill: parent
+                Rectangle {
+                    x: -contentFrame.x
+                    width: pill.width
+                    height: pill.height
                     radius: pill.radius
-                    color: "transparent"
-
-                    Loader {
-                        id: contentLoader
-                        anchors.fill: parent
-                        sourceComponent: pill.viewFor(Island.primary, Island.expanded ? "expanded" : "compact") ?? pill.viewFor("idle", Island.expanded ? "expanded" : "compact")
-                    }
-                }
-
-                Component {
-                    id: idleCompact
-                    IdleCompact {}
-                }
-
-                Component {
-                    id: idleExpanded
-                    IdleExpanded {}
-                }
-
-                Component {
-                    id: notifCompact
-                    NotificationCompact {}
-                }
-
-                Component {
-                    id: notifExpanded
-                    NotificationExpanded {}
-                }
-
-                Component {
-                    id: mediaCompact
-                    MediaCompact {}
-                }
-
-                Component {
-                    id: mediaExpanded
-                    MediaExpanded {}
-                }
-
-                Component {
-                    id: dragDropCompact
-                    DragDropCompact {}
-                }
-
-                Component {
-                    id: dragDropExpanded
-                    DragDropExpanded {}
-                }
-
-                Component {
-                    id: controlCenterCompact
-                    ControlCenterCompact {}
-                }
-
-                Component {
-                    id: controlCenterExpanded
-                    ControlCenterExpanded {}
-                }
-
-                Component {
-                    id: portalCompact
-                    PortalCompact {}
-                }
-
-                Component {
-                    id: portalExpanded
-                    PortalExpanded {}
-                }
-
-                Component {
-                    id: appLauncherCompact
-                    AppLauncherExpanded {}
-                }
-
-                Component {
-                    id: appLauncherExpanded
-                    AppLauncherExpanded {}
-                }
-
-                Component {
-                    id: callCompact
-                    CallCompact {}
-                }
-
-                Component {
-                    id: callExpanded
-                    CallExpanded {}
-                }
-
-                Component {
-                    id: incomingCallCompact
-                    IncomingCallCompact {}
-                }
-
-                Component {
-                    id: incomingCallExpanded
-                    IncomingCallExpanded {}
-                }
-
-                Component {
-                    id: songrecCompact
-                    SongrecCompact {}
-                }
-
-                Component {
-                    id: songrecExpanded
-                    SongrecExpanded {}
+                    antialiasing: true
                 }
             }
 
+            // Third slot: an activity that got neither the pill nor the bubble
+            // (e.g. a screen share during a call with media playing) outlines the pill.
             Rectangle {
-                id: bubble
-                readonly property bool shown:
-                    (Island.secondary !== ""
-                    && !Island.expanded
-                    && pill.viewFor(Island.secondary, "bubble") !== null)
+                anchors.fill: parent
+                radius: pill.radius
+                color: "transparent"
+                border.width: 2
+                border.color: Island.outline.a > 0 ? Island.outline : "transparent"
+                opacity: Island.outline.a > 0 ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 300 } }
+            }
+        }
 
-                z: -1
-                height: pill.height
-                width: height
-                y: 0
-                radius: height / 2
-                color: root.pillColor
+        Rectangle {
+            id: bubble
+            readonly property bool shown: Island.secondary !== "" && !Island.expanded
+            readonly property int diameter: bubbleArea.containsMouse ? 32 : 30
 
-                anchors.left: pill.right
-                anchors.leftMargin: shown ? 8 : -width
-                visible: shown
+            width: diameter
+            height: diameter
+            radius: 16
+            color: Theme.pillColor
+            anchors.left: pill.right
+            anchors.leftMargin: shown ? 6 : -width - 60
+            enabled: shown
+            z: -1
 
-                Behavior on anchors.leftMargin {
-                    SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 }
+            Behavior on anchors.leftMargin { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 } }
+            Behavior on width  { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 } }
+            Behavior on height { SpringAnimation { spring: 4; damping: 0.38; epsilon: 0.5 } }
+
+            MouseArea {
+                id: bubbleArea
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) Island.open("controlCenter")
+                    else if (mouse.button === Qt.MiddleButton) Island.pinned = !Island.pinned
+                    else Island.clickBubble()
                 }
+            }
+
+            Loader {
+                anchors.fill: parent
+                source: Island.secondary ? barWindow.viewUrl(Island.secondary, "bubble") : ""
             }
         }
     }

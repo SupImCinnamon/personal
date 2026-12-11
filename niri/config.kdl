@@ -26,6 +26,7 @@ input {
     keyboard {
         xkb {
             layout "be"
+            options "lv3:switch"
         }
 
         repeat-delay 175
@@ -60,9 +61,10 @@ layout {
     default-column-width { proportion 0.5; }
 
     focus-ring {
-        width 2
-        active-color   "#fbfdfb"      // Medium gray
-        inactive-color "#030607"      // Dark gray
+        width 3
+        //active-gradient from="#87B1DE" to="#E8A0C4" angle=45 relative-to="workspace-view" "#a8c5e0"
+        active-color   "#fbfdfb"      // Medium gray 
+        inactive-color "#201F33"      // Dark gray
     }
 
     struts {
@@ -75,7 +77,7 @@ overview {
     workspace-shadow {
         off
     }
-    zoom 0.25
+    zoom 0.3
 }
 
 hotkey-overlay {
@@ -83,4 +85,5 @@ hotkey-overlay {
 }
 
 prefer-no-csd
-screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+//screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+screenshot-path null

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.utils
 
 Item {
     anchors.fill: parent
@@ -7,15 +8,15 @@ Item {
         spacing: 2
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatTime(clock.date, "hh:mm:ss")
-            color: root.textColor
-            font { family: root.font; pixelSize: root.fontSizeBig; bold: true }
+            text: Qt.formatTime(Time.date, "hh:mm:ss")
+            color: Theme.textColor
+            font { family: Theme.font; pixelSize: Theme.fontSizeBig; bold: true }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDate(clock.date, "dddd, d MMMM yyyy")
-            color: root.textColorSecondary
-            font { family: root.font; pixelSize: root.fontSize - 2 }
+            text: Qt.formatDate(Time.date, "dddd, d MMMM yyyy")
+            color: Theme.textColorSecondary
+            font { family: Theme.font; pixelSize: Theme.fontSize - 2 }
         }
     }
 }

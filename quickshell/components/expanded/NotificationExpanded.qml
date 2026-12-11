@@ -1,7 +1,7 @@
-import Quickshell
 import QtQuick
 import QtQuick.Layouts
-import "../../bar"
+import qs.utils
+import qs.modules
 
 Item {
     anchors.fill: parent
@@ -22,7 +22,7 @@ Item {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
                 fillMode: Image.PreserveAspectFit
-                source: Island.notification ? Quickshell.iconPath(Island.notification.appName) : ""
+                source: Util.notificationIcon(MNotifications.current)
                 asynchronous: false
                 cache: false
             }
@@ -30,10 +30,18 @@ Item {
             Text {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                text: Island.notification ? (Island.notification.summary) : ""
+                text: MNotifications.current ? (MNotifications.current.summary) : ""
                 color: "white"
                 font.bold: true
-                font.family: root.font
+                font.family: Theme.font
+            }
+
+            Text {
+                Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                text: MNotifications.current
+                    ? MNotifications.timeLabel(MNotifications.current.time) : ""
+                color: Qt.lighter(Theme.backgroundColor, 4)
+                font { family: Theme.font; pixelSize: Theme.fontSize - 5 }
             }
 
         }
@@ -43,9 +51,9 @@ Item {
             elide: Text.ElideRight
             maximumLineCount: 3
             wrapMode: Text.Wrap
-            text: Island.notification ? (Island.notification.body || "") : ""
-            color: root.textColorSecondary
-            font.family: root.font
+            text: MNotifications.current ? (MNotifications.current.body || "") : ""
+            color: Theme.textColorSecondary
+            font.family: Theme.font
         }
 
     }

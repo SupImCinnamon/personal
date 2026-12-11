@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stand-in for binaryen's wasm-opt (not installed): plugin-pack calls
+# `wasm-opt <flags> <in> -o <out>`; copy <in> to <out> unoptimized.
+in= out=
+while [ $# -gt 0 ]; do
+   case "$1" in
+      -o) out=$2; shift 2 ;;
+      -*) shift ;;
+      *) in=$1; shift ;;
+   esac
+done
+[ -n "$in" ] && [ -n "$out" ] || { echo "wasm-opt shim: need <in> -o <out>" >&2; exit 2; }
+exec cp "$in" "$out"
